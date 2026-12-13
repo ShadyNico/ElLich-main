@@ -44,13 +44,13 @@ No hay mapa geografico: el inventario solo tiene IP privadas sin geolocalizacion
 <div class="overlay" id="overlay"></div>
 <aside class="sidebar" id="sidebar">
     <h2>Menú</h2>
-    <a href="#" class="nav active" data-tab="resumen">📊 Resumen</a>
-    <a href="#" class="nav" data-tab="dispositivos">🗺️ Dispositivos</a>
-    <a href="#" class="nav" data-tab="alertas">⚠️ Alertas</a>
-    <a href="#" class="nav" data-tab="logs">🕑 Logs</a>
-    <div style="height:1px;background:var(--sep);margin:12px 6px;"></div>
-    <a th:href="@{/admin/inventario}">📥 Importar inventario</a>
-    <a th:href="@{/admin/inventario/export.csv}">⬇️ Exportar CSV</a>
+    <a href="#" class="nav active" data-tab="resumen">Resumen</a>
+    <a href="#" class="nav" data-tab="dispositivos">Dispositivos</a>
+    <a href="#" class="nav" data-tab="alertas">Alertas</a>
+    <a href="#" class="nav" data-tab="logs">Logs</a>
+    <div style="height:1px;background:var(--border);margin:12px 6px;"></div>
+    <a th:href="@{/admin/inventario}">Importar inventario</a>
+    <a th:href="@{/admin/inventario/export.csv}">Exportar CSV</a>
 </aside>
 
 <main class="ios-container">
@@ -133,10 +133,10 @@ No hay mapa geografico: el inventario solo tiene IP privadas sin geolocalizacion
                 <button class="chip" data-filtro="RAM">RAM</button>
             </div>
             <ul class="ios-list tab-scroll" id="listaAlertas">
-                <li th:if="${#lists.isEmpty(r.alertas)}"><span class="pill ok">✓ Sin alertas en este rango</span></li>
+                <li th:if="${#lists.isEmpty(r.alertas)}"><span class="pill ok">Sin alertas en este rango</span></li>
                 <li th:each="a : ${r.alertas}" th:attr="data-tipo=${a.tipo}">
                     <span class="row-main">
-                        <strong th:text="'⚠️ ' + ${a.hostname} + ' · ' + ${a.tipo}">host · CPU</strong>
+                        <strong th:text="${a.hostname} + ' · ' + ${a.tipo}">host · CPU</strong>
                         <span class="row-sub" th:text="${a.ip} + ' · ' + ${a.capturedAt}">ip · fecha</span>
                     </span>
                     <span class="pill" th:classappend="${a.nivel}" th:text="${a.valor} + '%'">99%</span>

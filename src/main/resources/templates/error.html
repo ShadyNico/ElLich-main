@@ -12,13 +12,13 @@ y por el error view por defecto de Spring Boot. No muestra trazas ni datos inter
     <link rel="stylesheet" th:href="@{/css/ios-dashboard.css}">
 </head>
 <body>
-<main class="ios-container" style="max-width:520px; text-align:center; padding-top:80px;">
-    <div class="ios-card rise" style="padding:32px;">
-        <div style="font-size:44px;">⚠️</div>
-        <h1 style="margin:12px 0 4px;" th:text="${codigo} ?: 'Error'">Error</h1>
-        <p class="t" th:text="${mensaje} ?: 'Ocurrió un problema al procesar la solicitud.'">
+<main class="ios-container" style="max-width:460px; text-align:center; padding-top:96px;">
+    <div class="ios-card" style="padding:32px;">
+        <h1 style="margin:0 0 6px; font-size:40px; font-weight:600;" th:text="${codigo} ?: 'Error'">Error</h1>
+        <p style="color:var(--muted); margin:0 0 20px;"
+           th:text="${mensaje} ?: 'Ocurrió un problema al procesar la solicitud.'">
             Ocurrió un problema al procesar la solicitud.</p>
-        <a class="ios-btn" th:href="@{/admin/dashboard}" style="margin-top:12px;">Volver al tablero</a>
+        <a class="ios-btn" th:href="@{/admin/dashboard}">Volver al tablero</a>
     </div>
 </main>
 </body>

@@ -14,7 +14,7 @@ Agente (equipo destino)  --HTTP(S) + Basic (rol AGENT)-->  API ElLich  -->  Post
 2. La **API** autentica, valida y persiste en PostgreSQL; el servidor asigna la marca de tiempo.
 3. La **interfaz web** (rol ADMIN) solo lee de PostgreSQL; nunca se conecta a los equipos.
 
-Diagrama: [`docs/arquitectura.svg`](docs/arquitectura.svg).
+Diagramas: [`docs/arquitectura.svg`](docs/arquitectura.svg) (flujo) y [`docs/diagrama-sistema.svg`](docs/diagrama-sistema.svg) (arquitectura en capas con el agente remoto y las partes transversales).
 
 ## Estructura del repositorio
 
@@ -24,19 +24,22 @@ ElLich-main/
 │   ├── Main.java                              # Arranque Spring Boot
 │   ├── audit/AuditSecurityConfig.java         # Seguridad: login, roles ADMIN/AGENT, API de máquinas
 │   ├── controller/InventarioController.java   # Inicio, inventario, tablero, ingesta del agente, export CSV
-│   ├── service/InventarioImportService.java   # Ingesta en vivo + importación legada de inventario.db (SQLite)
-│   ├── service/DashboardService.java          # Resumen, series, alertas y filtro de tiempo del tablero
+│   ├── service/{InventarioImportService,DashboardService}.java  # Negocio (ingesta/importación, resumen)
 │   ├── entity/InventarioEquipo.java           # Fila de inventario (tabla inventario_importado)
-│   └── repository/InventarioEquipoRepository.java
+│   ├── repository/InventarioEquipoRepository.java
+│   └── web/                                   # Temas avanzados (ver docs/PROGRAMACION_AVANZADA.md)
+│       ├── WebConfig.java, RequestTimingInterceptor.java   # MVC + interceptor HTTP
+│       └── GlobalExceptionHandler.java, LoggingAspect.java # @ControllerAdvice + AOP
 ├── src/main/resources/
 │   ├── application.properties                 # PostgreSQL, TLS opcional, umbrales de alerta
-│   ├── templates/{dashboard,inventario}.html  # Interfaz de auditoría (solo lectura)
+│   ├── templates/{dashboard,inventario,error}.html   # Interfaz minimalista (solo lectura)
 │   └── static/{css/ios-dashboard.css, js/dashboard-ios.js}
 ├── cliente_python/agente_inventario/          # Agente (transmite sin estado local)
 │   ├── spyware.py                             #   agente principal (psutil + requests)
 │   ├── agente_simple.py                       #   agente mínimo sin dependencias (Linux)
 │   ├── config.json, requirements.txt, Spyware.spec, README.md
-├── docs/{LIVE_AUDIT.md, arquitectura.svg}
+├── docs/                                      # LIVE_AUDIT.md, PROGRAMACION_AVANZADA.md, diagramas .svg
+├── .github/workflows/ci.yml                   # CI: compila y ejecuta las pruebas en cada push/PR
 ├── datos/                                     # (opcional, ignorado) inventario.db legado a importar
 ├── pom.xml
 └── iniciar-ellich.cmd                         # Lanzador local (Windows)
@@ -51,6 +54,12 @@ ElLich-main/
 | `/admin/inventario` | ADMIN | Tabla del inventario importado. |
 | `/admin/inventario/export.csv` | ADMIN | Descarga el inventario en CSV. |
 | `/api/agentes/inventario` | AGENT | Ingesta en vivo del agente (form-urlencoded). |
+
+La interfaz es **minimalista**, con **menú lateral por pestañas** (Resumen · Dispositivos · Alertas · Logs), filtro de tiempo global en la barra superior y modo oscuro.
+
+## Programación avanzada
+
+El proyecto aplica, entre otros: **inyección de dependencias por constructor (IoC)**, **manejo centralizado de excepciones** (`@ControllerAdvice`), **interceptores HTTP**, **AOP** (`@Aspect`), **arquitectura en N capas**, Spring **MVC/Data/Boot**, **programación funcional** (Streams API y lambdas) y **DevOps/CI** (GitHub Actions). El mapeo de cada tema a su ubicación exacta en el código está en [`docs/PROGRAMACION_AVANZADA.md`](docs/PROGRAMACION_AVANZADA.md). La programación reactiva corresponde al Incremento 2 y no se incluye en esta versión bloqueante.
 
 ## Ejecución
 

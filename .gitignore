@@ -37,3 +37,23 @@ build/
 
 ### Mac OS ###
 .DS_Store
+
+### Python (agente de inventario) ###
+__pycache__/
+*.pyc
+.venv/
+venv/
+cliente_python/**/build/
+cliente_python/**/dist/
+
+### Datos locales (no versionar) ###
+datos/
+*.db
+
+### Certificados / keystores (no versionar) ###
+*.p12
+*.jks
+keystore*
+
+### Runbook con credenciales locales (no versionar) ###
+COMO-EJECUTAR.md

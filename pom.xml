@@ -56,6 +56,13 @@ permite ejecutar y empaquetar la aplicación.
             <scope>runtime</scope>
         </dependency>
 
+        <!-- Driver JDBC SQLite: lee inventario.db del proyecto Spyware para auditarlo -->
+        <dependency>
+            <groupId>org.xerial</groupId>
+            <artifactId>sqlite-jdbc</artifactId>
+            <version>3.47.1.0</version>
+        </dependency>
+
         <!-- Autenticación, CSRF y validación de lotes no confiables. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -64,6 +71,20 @@ permite ejecutar y empaquetar la aplicación.
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-validation</artifactId>
+        </dependency>
+
+        <!-- Programacion orientada a aspectos (AOP): logging transversal de servicios -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+
+        <!-- Spring DevTools: recarga y utilidades en desarrollo (solo activo en dev) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-devtools</artifactId>
+            <scope>runtime</scope>
+            <optional>true</optional>
         </dependency>
         <dependency>
             <groupId>org.springframework.security</groupId>

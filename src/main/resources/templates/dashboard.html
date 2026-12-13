@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<!--
+CONTEXTO INICIAL
+Tablero de auditoria del inventario con estilo iOS y navegacion por pestañas: el menu lateral
+conmuta la seccion visible (Resumen, Dispositivos, Alertas, Logs) para que los datos no se
+apilen en un scroll largo. Renderizado por InventarioController en /admin/dashboard (rol ADMIN).
+Filtro de tiempo global (?rango). Estilo en /css/ios-dashboard.css; interaccion en
+/js/dashboard-ios.js. Las series van en bloques JSON (se parsean, no se ejecuta HTML).
+No hay mapa geografico: el inventario solo tiene IP privadas sin geolocalizacion.
+-->
+<html lang="es" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Spyware Dashboard</title>
+    <link rel="stylesheet" th:href="@{/css/ios-dashboard.css}">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+    <script>
+        (function () { const t = localStorage.getItem('ios-theme'); if (t) document.documentElement.setAttribute('data-theme', t); })();
+    </script>
+</head>
+<body>
+
+<!-- Barra superior -->
+<header class="ios-topbar">
+    <button class="icon-btn" id="btnMenu" aria-label="Menú">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+            <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+    </button>
+    <div>
+        <h1 class="ios-title">Spyware Dashboard</h1>
+        <p class="ios-subtitle">Auditoría de inventario · solo lectura</p>
+    </div>
+    <span class="spacer"></span>
+    <button class="icon-btn" id="btnTheme" aria-label="Modo oscuro">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12.8A9 9 0 1 1 11.2 3 7 7 0 0 0 21 12.8z"/>
+        </svg>
+    </button>
+</header>
+
+<!-- Barra lateral: cada opción conmuta una pestaña -->
+<div class="overlay" id="overlay"></div>
+<aside class="sidebar" id="sidebar">
+    <h2>Menú</h2>
+    <a href="#" class="nav active" data-tab="resumen">📊 Resumen</a>
+    <a href="#" class="nav" data-tab="dispositivos">🗺️ Dispositivos</a>
+    <a href="#" class="nav" data-tab="alertas">⚠️ Alertas</a>
+    <a href="#" class="nav" data-tab="logs">🕑 Logs</a>
+    <div style="height:1px;background:var(--sep);margin:12px 6px;"></div>
+    <a th:href="@{/admin/inventario}">📥 Importar inventario</a>
+    <a th:href="@{/admin/inventario/export.csv}">⬇️ Exportar CSV</a>
+</aside>
+
+<main class="ios-container">
+
+    <!-- Encabezado de pestaña + filtro de tiempo global -->
+    <div class="tabbar">
+        <h2 id="tabTitle">Resumen</h2>
+        <nav class="segmented">
+            <a th:each="rg : ${rangos}"
+               th:href="@{/admin/dashboard(rango=${rg.name()})}"
+               th:classappend="${rango == rg.name()} ? 'seg-active' : ''"
+               th:text="${rg.etiqueta}">Todo</a>
+        </nav>
+    </div>
+
+    <!-- PESTAÑA: Resumen (tarjetas + gráficos) -->
+    <section class="tab is-active" data-tab="resumen">
+        <div class="card-grid" style="margin-bottom:14px;">
+            <div class="ios-card metric">
+                <div class="metric-top"><span class="metric-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+                </span></div>
+                <div class="metric-value" th:text="${r.dispositivosCount}">0</div>
+                <div class="metric-label">Dispositivos monitoreados</div>
+            </div>
+            <div class="ios-card metric">
+                <div class="metric-top"><span class="metric-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.7 4 3 9 3s9-1.3 9-3V5"/><path d="M3 12c0 1.7 4 3 9 3s9-1.3 9-3"/></svg>
+                </span></div>
+                <div class="metric-value" th:text="${r.totalRegistros}">0</div>
+                <div class="metric-label">Datos capturados</div>
+            </div>
+            <div class="ios-card metric">
+                <div class="metric-top"><span class="metric-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 14"/></svg>
+                </span></div>
+                <div class="metric-value" th:text="${(r.cpuPromedio != null ? r.cpuPromedio : '—')} + ' %'">— %</div>
+                <div class="metric-label">CPU promedio</div>
+            </div>
+            <div class="ios-card metric alert" th:classappend="${r.alertasCriticas == 0} ? 'zero' : ''">
+                <div class="metric-top"><span class="metric-icon">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2 2 20h20L12 2z"/><line x1="12" y1="9" x2="12" y2="14"/><line x1="12" y1="17" x2="12" y2="17.5"/></svg>
+                </span></div>
+                <div class="metric-value" th:text="${r.alertasCriticas}">0</div>
+                <div class="metric-label">Intrusiones / alertas críticas</div>
+            </div>
+        </div>
+        <div class="chart-grid">
+            <div class="ios-card"><h3>Registros por dispositivo</h3><canvas id="graficoDispositivos" height="150"></canvas></div>
+            <div class="ios-card"><h3>CPU y RAM en el tiempo</h3><canvas id="graficoTiempo" height="150"></canvas></div>
+        </div>
+    </section>
+
+    <!-- PESTAÑA: Dispositivos -->
+    <section class="tab" data-tab="dispositivos">
+        <div class="ios-card">
+            <ul class="ios-list tab-scroll">
+                <li th:if="${#lists.isEmpty(r.dispositivos)}"><span class="empty">Sin dispositivos en este rango.</span></li>
+                <li th:each="d : ${r.dispositivos}">
+                    <span class="row-main">
+                        <strong th:text="${d.hostname}">host</strong>
+                        <span class="row-sub" th:text="${d.ip} + ' · ' + ${d.registros} + ' registro(s)'">ip</span>
+                    </span>
+                    <button type="button" class="ios-btn ghost small ver-detalle"
+                            th:attr="data-host=${d.hostname}, data-ip=${d.ip}, data-cpu=${d.cpu}, data-ram=${d.ram}, data-ts=${d.capturedAt}, data-reg=${d.registros}">
+                        Ver detalles
+                    </button>
+                </li>
+            </ul>
+            <p class="note">Sin mapa geográfico: el inventario sólo contiene direcciones IP privadas, sin geolocalización.</p>
+        </div>
+    </section>
+
+    <!-- PESTAÑA: Alertas -->
+    <section class="tab" data-tab="alertas">
+        <div class="ios-card">
+            <div class="chips" th:if="${!#lists.isEmpty(r.alertas)}">
+                <button class="chip active" data-filtro="ALL">Todas</button>
+                <button class="chip" data-filtro="CPU">CPU</button>
+                <button class="chip" data-filtro="RAM">RAM</button>
+            </div>
+            <ul class="ios-list tab-scroll" id="listaAlertas">
+                <li th:if="${#lists.isEmpty(r.alertas)}"><span class="pill ok">✓ Sin alertas en este rango</span></li>
+                <li th:each="a : ${r.alertas}" th:attr="data-tipo=${a.tipo}">
+                    <span class="row-main">
+                        <strong th:text="'⚠️ ' + ${a.hostname} + ' · ' + ${a.tipo}">host · CPU</strong>
+                        <span class="row-sub" th:text="${a.ip} + ' · ' + ${a.capturedAt}">ip · fecha</span>
+                    </span>
+                    <span class="pill" th:classappend="${a.nivel}" th:text="${a.valor} + '%'">99%</span>
+                </li>
+            </ul>
+        </div>
+    </section>
+
+    <!-- PESTAÑA: Logs -->
+    <section class="tab" data-tab="logs">
+        <div class="ios-card">
+            <ul class="ios-list tab-scroll">
+                <li th:if="${#lists.isEmpty(r.recientes)}"><span class="empty">Sin datos. Importa el inventario desde el menú.</span></li>
+                <li th:each="i : ${r.recientes}">
+                    <span class="row-main">
+                        <strong th:text="${i.hostname}">host</strong>
+                        <span class="row-sub" th:text="${i.ip} + ' · CPU ' + (${i.cpu} ?: '—') + '% · RAM ' + (${i.ram} ?: '—') + '%'">ip</span>
+                    </span>
+                    <span class="row-sub" th:text="${i.capturedAt} ?: '—'">—</span>
+                </li>
+            </ul>
+        </div>
+    </section>
+</main>
+
+<!-- Hoja de detalle de dispositivo -->
+<div class="sheet-overlay" id="sheetOverlay">
+    <div class="sheet" role="dialog" aria-modal="true">
+        <div class="grabber"></div>
+        <h3 id="sheetHost">Dispositivo</h3>
+        <dl>
+            <dt>IP</dt><dd id="sheetIp">—</dd>
+            <dt>CPU (último)</dt><dd id="sheetCpu">—</dd>
+            <dt>RAM (último)</dt><dd id="sheetRam">—</dd>
+            <dt>Capturado</dt><dd id="sheetTs">—</dd>
+            <dt>Registros</dt><dd id="sheetReg">—</dd>
+        </dl>
+        <div style="text-align:right; margin-top:18px;"><button class="ios-btn" id="sheetClose">Listo</button></div>
+    </div>
+</div>
+
+<!-- Datos para los graficos (leidos como JSON, sin ejecutar HTML) -->
+<script type="application/json" id="labelsDispositivos" th:utext="${labelsDispositivos}">[]</script>
+<script type="application/json" id="datosDispositivos" th:utext="${datosDispositivos}">[]</script>
+<script type="application/json" id="labelsTiempo" th:utext="${labelsTiempo}">[]</script>
+<script type="application/json" id="serieCpu" th:utext="${serieCpu}">[]</script>
+<script type="application/json" id="serieRam" th:utext="${serieRam}">[]</script>
+<script th:src="@{/js/dashboard-ios.js}"></script>
+</body>
+</html>

@@ -1,0 +1,9 @@
+{
+  "server_url": "http://localhost:8080/api/agentes/inventario",
+  "interval_seconds": 300,
+  "timeout_seconds": 10,
+  "tls_verify": true,
+  "agent_user": "agent",
+  "description": "",
+  "max_reintentos": 3
+}

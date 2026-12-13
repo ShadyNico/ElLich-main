@@ -82,15 +82,10 @@ public class AuditSecurityConfig {
         return http.authorizeHttpRequests(a -> a
                 .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
                 .requestMatchers("/login", "/error", "/css/**", "/js/**").permitAll()
-                .requestMatchers("/admin/**", "/auditoria", "/api/audit/history", "/api/audit/stream",
-                        "/agentes/*/auditoria").hasRole("ADMIN")
+                .requestMatchers("/admin/**").hasRole("ADMIN")
                 .anyRequest().hasAnyRole("USER", "ADMIN"))
-                .formLogin(withDefaults())
+                .formLogin(f -> f.defaultSuccessUrl("/admin/dashboard", true))
                 .logout(l -> l.logoutSuccessUrl("/login?logout"))
-                // CSRF activo para JSON. Las API responden 401, sin redirigir a HTML.
-                .exceptionHandling(e -> e.defaultAuthenticationEntryPointFor(
-                        (req, res, ex) -> res.sendError(401),
-                        req -> req.getRequestURI().startsWith(req.getContextPath() + "/api/audit/")))
                 .build();
     }
 }

@@ -1,0 +1,107 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1140 720" font-family="Segoe UI, Arial, sans-serif">
+  <defs>
+    <marker id="b" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#0d6efd"/></marker>
+    <marker id="g" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#198754"/></marker>
+    <marker id="r" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#6c757d"/></marker>
+    <style>
+      .title{font-size:21px;font-weight:700;fill:#1b1f24}
+      .zone{fill:#f6f8fb;stroke:#c9d2dd;stroke-width:1.5}
+      .zl{font-size:12px;font-weight:700;fill:#6c757d;letter-spacing:.3px}
+      .box{fill:#fff;stroke:#c9d2dd;stroke-width:1.5}
+      .api{fill:#eef4ff;stroke:#0d6efd;stroke-width:1.5}
+      .db{fill:#eafaf1;stroke:#198754;stroke-width:1.5}
+      .sec{fill:#fff4e6;stroke:#fd7e14;stroke-width:1.5}
+      .h{font-size:14px;font-weight:700;fill:#1b1f24}
+      .t{font-size:11.5px;fill:#3b4350}
+      .flow{stroke:#0d6efd;stroke-width:2.5;fill:none}
+      .flowg{stroke:#198754;stroke-width:2.5;fill:none}
+      .flowr{stroke:#6c757d;stroke-width:2.5;fill:none;stroke-dasharray:6 4}
+      .lb{font-size:11.5px;font-weight:600;fill:#0d6efd}
+      .lg{font-size:11.5px;font-weight:600;fill:#198754}
+      .lr{font-size:11.5px;font-weight:600;fill:#6c757d}
+      .note{font-size:11px;fill:#6c757d}
+      .cross{fill:#f3e8ff;stroke:#8b5cf6;stroke-width:1.3}
+      .ct{font-size:11px;fill:#5b21b6;font-weight:600}
+    </style>
+  </defs>
+
+  <text x="34" y="40" class="title">¿Cómo funciona el sistema? — ElLich (inventario de endpoints)</text>
+
+  <!-- AGENTE -->
+  <rect x="30" y="80" width="250" height="210" rx="13" class="zone"/>
+  <text x="48" y="104" class="zl">EQUIPO DESTINO (cualquier red)</text>
+  <rect x="52" y="120" width="206" height="150" rx="11" class="box"/>
+  <text x="68" y="146" class="h">Agente</text>
+  <text x="68" y="166" class="t">Spyware.exe · agente_simple.py</text>
+  <text x="68" y="192" class="t">1. Recolecta en memoria:</text>
+  <text x="80" y="210" class="t">hostname · IP · % CPU · % RAM</text>
+  <text x="68" y="234" class="t">2. Envía (no guarda nada)</text>
+  <text x="68" y="256" class="t">· detecta su propia IP</text>
+
+  <!-- TUNEL -->
+  <rect x="320" y="130" width="150" height="110" rx="13" class="zone"/>
+  <text x="338" y="154" class="zl">INTERNET</text>
+  <rect x="338" y="166" width="114" height="62" rx="11" class="box"/>
+  <text x="352" y="190" class="h">Túnel</text>
+  <text x="352" y="210" class="t">ngrok / cloudflared</text>
+  <text x="352" y="224" class="t">URL pública HTTPS</text>
+
+  <!-- AUDITOR -->
+  <rect x="30" y="470" width="250" height="150" rx="13" class="zone"/>
+  <text x="48" y="494" class="zl">AUDITOR</text>
+  <rect x="52" y="508" width="206" height="96" rx="11" class="box"/>
+  <text x="68" y="534" class="h">Navegador (ADMIN)</text>
+  <text x="68" y="556" class="t">Tablero por pestañas</text>
+  <text x="68" y="574" class="t">Resumen · Dispositivos</text>
+  <text x="68" y="590" class="t">Alertas · Logs · Importar</text>
+
+  <!-- SERVIDOR -->
+  <rect x="520" y="70" width="590" height="610" rx="14" class="zone"/>
+  <text x="540" y="96" class="zl">SERVIDOR — Spring Boot (N capas)</text>
+
+  <rect x="560" y="112" width="380" height="58" rx="11" class="sec"/>
+  <text x="576" y="136" class="h">Spring Security (middleware)</text>
+  <text x="576" y="156" class="t">Máquina: Basic rol AGENT · Navegador: login + CSRF, rol ADMIN</text>
+
+  <rect x="560" y="196" width="380" height="58" rx="11" class="api"/>
+  <text x="576" y="220" class="h">Controlador (InventarioController)</text>
+  <text x="576" y="240" class="t">/api/agentes/inventario · /admin/dashboard · /admin/inventario</text>
+
+  <rect x="560" y="280" width="380" height="58" rx="11" class="box"/>
+  <text x="576" y="304" class="h">Servicio (negocio)</text>
+  <text x="576" y="324" class="t">InventarioImportService · DashboardService (Streams/lambdas)</text>
+
+  <rect x="560" y="364" width="380" height="54" rx="11" class="box"/>
+  <text x="576" y="388" class="h">Repositorio (Spring Data JPA)</text>
+  <text x="576" y="406" class="t">InventarioEquipoRepository</text>
+
+  <rect x="560" y="444" width="380" height="64" rx="11" class="db"/>
+  <text x="576" y="468" class="h">PostgreSQL</text>
+  <text x="576" y="488" class="t">tabla inventario_importado (id, hostname, ip, cpu, ram, …)</text>
+
+  <!-- transversales -->
+  <rect x="560" y="528" width="380" height="120" rx="11" class="cross"/>
+  <text x="576" y="550" class="ct">Transversal (cross-cutting)</text>
+  <text x="576" y="572" class="t">• Interceptor HTTP — mide tiempo/estado de cada petición</text>
+  <text x="576" y="592" class="t">• AOP (@Aspect) — logging de la capa de servicio</text>
+  <text x="576" y="612" class="t">• @ControllerAdvice — manejo central de excepciones</text>
+  <text x="576" y="636" class="note">IoC: beans inyectados por constructor · DevOps: CI (GitHub Actions) ejecuta las pruebas</text>
+
+  <!-- flechas de flujo -->
+  <path class="flow" d="M258,180 L320,182" marker-end="url(#b)"/>
+  <text x="262" y="172" class="lb">POST (Basic)</text>
+  <path class="flow" d="M470,176 L560,150" marker-end="url(#b)"/>
+  <text x="474" y="150" class="lb">HTTPS</text>
+
+  <path class="flow" d="M750,170 L750,196" marker-end="url(#b)"/>
+  <path class="flow" d="M750,254 L750,280" marker-end="url(#b)"/>
+  <path class="flow" d="M750,338 L750,364" marker-end="url(#b)"/>
+  <path class="flowg" d="M750,418 L750,444" marker-end="url(#g)"/>
+  <text x="758" y="434" class="lg">guarda (INSERT)</text>
+
+  <!-- auditor lee -->
+  <path class="flowr" d="M258,540 C420,540 470,150 560,142" marker-end="url(#r)"/>
+  <text x="300" y="520" class="lr">lee / consulta (ADMIN, solo lectura)</text>
+
+  <text x="540" y="672" class="note">El agente nunca toca PostgreSQL ni guarda datos localmente; solo habla con la API, que valida y persiste. La interfaz solo lee.</text>
+</svg>

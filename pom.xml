@@ -79,6 +79,17 @@ permite ejecutar y empaquetar la aplicación.
             <artifactId>spring-boot-starter-aop</artifactId>
         </dependency>
 
+        <!-- Spring Retry: reintentos declarativos (@Retryable) ante errores transitorios de BD -->
+        <dependency>
+            <groupId>org.springframework.retry</groupId>
+            <artifactId>spring-retry</artifactId>
+        </dependency>
+        <!-- spring-aspects: AOP que requiere Spring Retry para interceptar @Retryable -->
+        <dependency>
+            <groupId>org.springframework</groupId>
+            <artifactId>spring-aspects</artifactId>
+        </dependency>
+
         <!-- Spring DevTools: recarga y utilidades en desarrollo (solo activo en dev) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -94,6 +105,14 @@ permite ejecutar y empaquetar la aplicación.
         <dependency>
             <groupId>com.h2database</groupId>
             <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+
+        <!-- WebClient (programacion reactiva/no bloqueante): solo para la prueba de carga.
+             Scope test => no cambia el runtime, que sigue siendo MVC/servlet bloqueante. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-webflux</artifactId>
             <scope>test</scope>
         </dependency>
 

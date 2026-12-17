@@ -29,10 +29,11 @@ import java.util.Optional;
 @Service
 public class DashboardService {
 
-    private final InventarioEquipoRepository repository;
-    private final double umbralCpu;
-    private final double umbralRam;
+    private final InventarioEquipoRepository repository; // acceso a la tabla inventario_importado
+    private final double umbralCpu;                      // % de CPU a partir del cual hay alerta
+    private final double umbralRam;                      // % de RAM a partir del cual hay alerta
 
+    /** Spring inyecta el repositorio y lee los umbrales de application.properties (@Value). */
     @Autowired
     public DashboardService(InventarioEquipoRepository repository,
                             @Value("${app.inventario.alerta-cpu:90.0}") double umbralCpu,
@@ -89,54 +90,62 @@ public class DashboardService {
         return calcular(Rango.TODO);
     }
 
+    /**
+     * Construye el resumen del tablero para un rango de tiempo.
+     * Usa programación funcional (Streams/lambdas) para contar, promediar y agrupar.
+     */
     public Resumen calcular(Rango rango) {
+        // 1) Trae todas las filas y las filtra por la ventana de tiempo pedida.
         List<InventarioEquipo> todos = filtrar(repository.findAll(), rango);
 
-        long total = todos.size();
+        long total = todos.size();                         // total de registros en el rango
+        // Dispositivos distintos = hostnames únicos no vacíos.
         long dispositivosCount = todos.stream()
-                .map(InventarioEquipo::getHostname)
-                .filter(h -> h != null && !h.isBlank())
-                .distinct().count();
+                .map(InventarioEquipo::getHostname)        // nos quedamos con el hostname
+                .filter(h -> h != null && !h.isBlank())    // descartamos nulos/vacíos
+                .distinct().count();                       // cuenta los distintos
 
+        // 2) Promedios y alertas. "media" = 85% del umbral (amarillo); "alta" = umbral (rojo).
         double umbralMedioCpu = umbralCpu * 0.85;
         double umbralMedioRam = umbralRam * 0.85;
-        double sumaCpu = 0, sumaRam = 0;
-        int nCpu = 0, nRam = 0, criticas = 0;
+        double sumaCpu = 0, sumaRam = 0;                   // acumuladores para el promedio
+        int nCpu = 0, nRam = 0, criticas = 0;              // nº de valores válidos y nº de alertas rojas
         List<Alerta> alertas = new ArrayList<>();
-        for (InventarioEquipo i : todos) {
-            Double cpu = parseNumero(i.getCpu());
+        for (InventarioEquipo i : todos) {                 // recorre cada registro
+            Double cpu = parseNumero(i.getCpu());          // texto -> número (o null si no es numérico)
             Double ram = parseNumero(i.getRam());
-            if (cpu != null) {
-                sumaCpu += cpu; nCpu++;
-                String nivel = nivel(cpu, umbralCpu, umbralMedioCpu);
+            if (cpu != null) {                             // solo si hay valor de CPU
+                sumaCpu += cpu; nCpu++;                     // acumula para el promedio
+                String nivel = nivel(cpu, umbralCpu, umbralMedioCpu); // ¿alta/media/sin alerta?
                 if (nivel != null) { alertas.add(new Alerta(i.getHostname(), i.getIp(), "CPU", cpu, i.getCapturedAt(), nivel));
-                    if (nivel.equals("alta")) criticas++; }
+                    if (nivel.equals("alta")) criticas++; } // cuenta las críticas (rojas)
             }
-            if (ram != null) {
+            if (ram != null) {                             // lo mismo para la RAM
                 sumaRam += ram; nRam++;
                 String nivel = nivel(ram, umbralRam, umbralMedioRam);
                 if (nivel != null) { alertas.add(new Alerta(i.getHostname(), i.getIp(), "RAM", ram, i.getCapturedAt(), nivel));
                     if (nivel.equals("alta")) criticas++; }
             }
         }
-        Double cpuProm = nCpu > 0 ? redondear(sumaCpu / nCpu) : null;
+        Double cpuProm = nCpu > 0 ? redondear(sumaCpu / nCpu) : null; // promedio o null si no hubo datos
         Double ramProm = nRam > 0 ? redondear(sumaRam / nRam) : null;
 
-        // Registros por dispositivo (orden descendente por numero de registros).
-        Map<String, Long> conteo = new LinkedHashMap<>();
+        // 3) Registros por dispositivo (para el gráfico de barras), ordenados de más a menos.
+        Map<String, Long> conteo = new LinkedHashMap<>();  // hostname -> nº de registros
         for (InventarioEquipo i : todos) {
-            conteo.merge(nombre(i.getHostname()), 1L, Long::sum);
+            conteo.merge(nombre(i.getHostname()), 1L, Long::sum); // suma 1 por aparición
         }
         List<ConteoDispositivo> porDispositivo = conteo.entrySet().stream()
-                .map(e -> new ConteoDispositivo(e.getKey(), e.getValue()))
-                .sorted(Comparator.comparingLong(ConteoDispositivo::registros).reversed())
+                .map(e -> new ConteoDispositivo(e.getKey(), e.getValue()))              // par -> record
+                .sorted(Comparator.comparingLong(ConteoDispositivo::registros).reversed()) // mayor primero
                 .toList();
 
-        // Resumen por dispositivo: ultimo registro conocido de cada hostname.
+        // 4) Último registro conocido de cada dispositivo (para el panel de red y el detalle).
         Map<String, InventarioEquipo> ultimos = new LinkedHashMap<>();
         for (InventarioEquipo i : todos) {
             String h = nombre(i.getHostname());
             InventarioEquipo previo = ultimos.get(h);
+            // Se queda con el de fecha más reciente (compara el texto de la marca de tiempo).
             if (previo == null || fechaTexto(i.getCapturedAt()).compareTo(fechaTexto(previo.getCapturedAt())) >= 0) {
                 ultimos.put(h, i);
             }
@@ -144,48 +153,55 @@ public class DashboardService {
         List<DispositivoResumen> dispositivos = ultimos.entrySet().stream()
                 .map(e -> new DispositivoResumen(e.getKey(), e.getValue().getIp(), e.getValue().getCpu(),
                         e.getValue().getRam(), e.getValue().getCapturedAt(), conteo.getOrDefault(e.getKey(), 0L)))
-                .sorted(Comparator.comparing(DispositivoResumen::hostname))
+                .sorted(Comparator.comparing(DispositivoResumen::hostname))               // orden alfabético
                 .toList();
 
-        // Serie temporal ordenada por captura; ultimos 50 puntos para no saturar el grafico.
+        // 5) Serie temporal CPU/RAM, ordenada por fecha; solo los últimos 50 puntos.
         List<PuntoSerie> serie = todos.stream()
-                .sorted(Comparator.comparing(i -> fechaTexto(i.getCapturedAt())))
+                .sorted(Comparator.comparing(i -> fechaTexto(i.getCapturedAt())))          // cronológico
                 .map(i -> new PuntoSerie(etiquetaTiempo(i.getCapturedAt()), parseNumero(i.getCpu()), parseNumero(i.getRam())))
                 .toList();
-        if (serie.size() > 50) serie = serie.subList(serie.size() - 50, serie.size());
+        if (serie.size() > 50) serie = serie.subList(serie.size() - 50, serie.size());     // recorta a 50
 
+        // 6) Últimos 10 registros (para la pestaña "Logs"), más recientes primero.
         List<InventarioEquipo> recientes = todos.stream()
                 .sorted(Comparator.comparing((InventarioEquipo i) -> fechaTexto(i.getCapturedAt())).reversed())
                 .limit(10).toList();
 
+        // 7) Empaqueta todo en el DTO que consume la vista.
         return new Resumen(total, dispositivosCount, cpuProm, ramProm, criticas,
                 umbralCpu, umbralRam, rango.name(), alertas, porDispositivo, dispositivos, serie, recientes);
     }
 
+    /** Filtra por ventana de tiempo: deja solo los registros cuya fecha no es anterior al corte. */
     private static List<InventarioEquipo> filtrar(List<InventarioEquipo> items, Rango rango) {
-        if (rango == null || rango.dias == null) return items;
-        LocalDateTime corte = LocalDateTime.now().minusDays(rango.dias);
+        if (rango == null || rango.dias == null) return items;      // TODO: sin filtro, devuelve todo
+        LocalDateTime corte = LocalDateTime.now().minusDays(rango.dias); // límite inferior de tiempo
         return items.stream()
+                // parsea la fecha; incluye solo si existe y no es anterior al corte
                 .filter(i -> parseFecha(i.getCapturedAt()).map(f -> !f.isBefore(corte)).orElse(false))
                 .toList();
     }
 
+    /** Hostname legible: sustituye nulo/vacío por un marcador. */
     private static String nombre(String hostname) {
         return (hostname == null || hostname.isBlank()) ? "(desconocido)" : hostname;
     }
 
+    /** Clasifica un valor contra sus umbrales: "alta" (rojo), "media" (amarillo) o null (sin alerta). */
     private static String nivel(double valor, double umbralAlto, double umbralMedio) {
         if (valor >= umbralAlto) return "alta";
         if (valor >= umbralMedio) return "media";
         return null;
     }
 
+    /** Convierte texto a número de forma tolerante (admite coma decimal y '%'); null si no es numérico. */
     private static Double parseNumero(String valor) {
         if (valor == null || valor.isBlank()) return null;
         try {
             return Double.parseDouble(valor.trim().replace(',', '.').replace("%", ""));
         } catch (NumberFormatException e) {
-            return null;
+            return null; // texto no numérico -> se ignora
         }
     }
 

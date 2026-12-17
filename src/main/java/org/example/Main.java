@@ -10,10 +10,12 @@ package org.example;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+// @SpringBootApplication activa la autoconfiguración y el escaneo de componentes de org.example.
 @SpringBootApplication
 public class Main {
 
+    /** Punto de entrada: arranca el contenedor de Spring y el servidor web embebido (Tomcat). */
     public static void main(String[] args) {
-        SpringApplication.run(Main.class, args);
+        SpringApplication.run(Main.class, args); // levanta toda la aplicación
     }
 }

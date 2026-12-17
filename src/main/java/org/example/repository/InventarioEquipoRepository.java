@@ -14,11 +14,14 @@ import org.springframework.stereotype.Repository;
 import java.util.List;
 import java.util.Set;
 
+// JpaRepository ya aporta save, findAll, count, etc. Spring implementa esta interfaz sola.
 @Repository
 public interface InventarioEquipoRepository extends JpaRepository<InventarioEquipo, Long> {
 
+    /** Consulta derivada: devuelve todas las filas ordenadas por fecha de captura, más reciente primero. */
     List<InventarioEquipo> findAllByOrderByCapturedAtDesc();
 
+    /** Devuelve solo los source_id ya guardados (para deduplicar la importación sin traer filas enteras). */
     @Query("select i.sourceId from InventarioEquipo i")
     Set<Long> findExistingSourceIds();
 }

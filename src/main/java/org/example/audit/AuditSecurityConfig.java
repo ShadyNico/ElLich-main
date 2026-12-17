@@ -72,20 +72,20 @@ public class AuditSecurityConfig {
     }
     /** API de máquinas: Basic sin cookies ni sesión. Usar HTTPS fuera de localhost. */
     @Bean @Order(1) SecurityFilterChain machine(HttpSecurity http) throws Exception {
-        return http.securityMatcher("/api/agentes/**")
-                .csrf(csrf -> csrf.disable())
-                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-                .authorizeHttpRequests(a -> a.anyRequest().hasRole("AGENT"))
-                .httpBasic(withDefaults()).build();
+        return http.securityMatcher("/api/agentes/**")                     // esta cadena solo cubre la API del agente
+                .csrf(csrf -> csrf.disable())                              // sin CSRF: no es un navegador con sesión
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS)) // sin sesión
+                .authorizeHttpRequests(a -> a.anyRequest().hasRole("AGENT")) // exige rol AGENT
+                .httpBasic(withDefaults()).build();                        // autenticación HTTP Basic
     }
     @Bean @Order(2) SecurityFilterChain browser(HttpSecurity http) throws Exception {
         return http.authorizeHttpRequests(a -> a
-                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll()
-                .requestMatchers("/login", "/error", "/css/**", "/js/**").permitAll()
-                .requestMatchers("/admin/**").hasRole("ADMIN")
-                .anyRequest().hasAnyRole("USER", "ADMIN"))
-                .formLogin(f -> f.defaultSuccessUrl("/admin/dashboard", true))
-                .logout(l -> l.logoutSuccessUrl("/login?logout"))
+                .dispatcherTypeMatchers(DispatcherType.ASYNC, DispatcherType.ERROR).permitAll() // despachos internos
+                .requestMatchers("/login", "/error", "/css/**", "/js/**").permitAll() // públicos (sin login)
+                .requestMatchers("/admin/**").hasRole("ADMIN")        // toda la interfaz exige rol ADMIN
+                .anyRequest().hasAnyRole("USER", "ADMIN"))            // el resto, usuario autenticado
+                .formLogin(f -> f.defaultSuccessUrl("/admin/dashboard", true)) // tras login va al tablero
+                .logout(l -> l.logoutSuccessUrl("/login?logout"))    // tras logout vuelve al login
                 .build();
     }
 }

@@ -68,42 +68,43 @@ def cargar_config():
 def recolectar():
     """Recolecta métricas técnicas. A prueba de fallos: nunca crashea (p. ej. bajo wine)."""
     try:
-        cpu = psutil.cpu_percent(interval=1)
+        cpu = psutil.cpu_percent(interval=1)   # % de CPU medido durante 1 segundo
     except Exception:
-        cpu = ""
+        cpu = ""                               # si falla, se envía vacío (no rompe)
     try:
-        ram = psutil.virtual_memory().percent
+        ram = psutil.virtual_memory().percent  # % de RAM usada
     except Exception:
         ram = ""
     try:
-        hostname = socket.gethostname()
+        hostname = socket.gethostname()        # nombre del equipo
     except Exception:
         hostname = "desconocido"
     try:
-        ip = socket.gethostbyname(hostname)
+        ip = socket.gethostbyname(hostname)    # IP asociada al hostname
     except Exception:
         ip = ""
+    # Devuelve un diccionario listo para enviar como formulario (todo texto).
     return {"hostname": hostname, "ip": ip, "cpu": str(cpu), "ram": str(ram)}
 
 
 def enviar(config, password):
     """Envía un inventario al servidor central. No escribe nada en disco."""
-    datos = recolectar()
-    if config.get("description"):
+    datos = recolectar()                              # métricas a enviar
+    if config.get("description"):                     # descripción opcional
         datos["descripcion"] = config["description"]
 
-    reintentos = int(config.get("max_reintentos", 3))
-    espera = 2
+    reintentos = int(config.get("max_reintentos", 3)) # nº de intentos ante fallos de red
+    espera = 2                                        # segundos de espera inicial (backoff)
     for intento in range(1, reintentos + 1):
         try:
-            resp = requests.post(
-                config["server_url"],
-                data=datos,
-                auth=(config.get("agent_user", "agent"), password),
-                timeout=float(config.get("timeout_seconds", 10)),
-                verify=bool(config.get("tls_verify", True)),
+            resp = requests.post(                     # POST form-urlencoded al servidor
+                config["server_url"],                 # URL destino (del config)
+                data=datos,                           # cuerpo del formulario
+                auth=(config.get("agent_user", "agent"), password), # HTTP Basic (usuario+credencial)
+                timeout=float(config.get("timeout_seconds", 10)),   # tope de espera
+                verify=bool(config.get("tls_verify", True)),        # verificar certificado TLS
             )
-            resp.raise_for_status()
+            resp.raise_for_status()                   # lanza excepción si el estado es 4xx/5xx
             logger.info("Inventario enviado (%s). Estado HTTP %s.", datos["hostname"], resp.status_code)
             return True
         except requests.exceptions.SSLError:
@@ -124,13 +125,14 @@ def enviar(config, password):
 
 
 def main():
+    # Lee los argumentos de línea de comandos (solo --once).
     parser = argparse.ArgumentParser(description="Agente de inventario transparente (sin almacenamiento local).")
     parser.add_argument("--once", action="store_true", help="Enviar una sola vez y terminar.")
     args = parser.parse_args()
 
-    config = cargar_config()
-    password = os.environ.get("AUDIT_AGENT_PASSWORD", "")
-    if not password:
+    config = cargar_config()                                 # carga configuración (archivo o por defecto)
+    password = os.environ.get("AUDIT_AGENT_PASSWORD", "")    # credencial desde variable de entorno
+    if not password:                                         # sin credencial no se puede autenticar
         logger.error("Configura AUDIT_AGENT_PASSWORD (la misma credencial AGENT del servidor).")
         sys.exit(1)
 
@@ -138,16 +140,17 @@ def main():
         logger.warning("server_url no usa HTTPS: los datos viajarían sin cifrar. Usa TLS en producción.")
 
     logger.info("Agente de inventario iniciado. Destino: %s", config["server_url"])
-    if args.once:
+    if args.once:                                            # modo "una vez": envía y termina
         enviar(config, password)
         return
 
+    # Modo servicio: envía en bucle cada 'interval_seconds' hasta Ctrl+C.
     intervalo = int(config.get("interval_seconds", 300))
     try:
         while True:
             enviar(config, password)
             time.sleep(intervalo)
-    except KeyboardInterrupt:
+    except KeyboardInterrupt:                                # Ctrl+C: salida limpia
         logger.info("Agente detenido por el usuario.")
 
 

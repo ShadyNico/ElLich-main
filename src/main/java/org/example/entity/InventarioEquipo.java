@@ -18,8 +18,8 @@ import java.time.LocalDateTime;
         indexes = @Index(name = "idx_inventario_hostname", columnList = "hostname"))
 public class InventarioEquipo {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Id                                                 // clave primaria
+    @GeneratedValue(strategy = GenerationType.IDENTITY) // autoincremental en PostgreSQL
     private Long id;
 
     /**
@@ -31,19 +31,19 @@ public class InventarioEquipo {
     private Long sourceId;
 
     @Column(length = 64)
-    private String cpu;
+    private String cpu;          // % de CPU (texto, como lo envía el agente)
 
     @Column(length = 64)
-    private String ram;
+    private String ram;          // % de RAM (texto)
 
     @Column(length = 255)
-    private String hostname;
+    private String hostname;     // nombre del equipo
 
     @Column(length = 64)
-    private String ip;
+    private String ip;           // dirección IP del equipo
 
     @Column(length = 512)
-    private String descripcion;
+    private String descripcion;  // texto opcional
 
     /** Marca de tiempo declarada por el agente Python, conservada como texto original. */
     @Column(name = "captured_at", length = 64)

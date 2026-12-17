@@ -15,7 +15,8 @@ Rutas relativas a la raíz del repositorio.
 ### 1.1.2 Manejo de excepciones
 - `web/GlobalExceptionHandler.java` — `@ControllerAdvice` con `@ExceptionHandler`: centraliza errores (400 datos inválidos, 500 interno), registra en log y no filtra la traza.
 - `templates/error.html` — página de error genérica.
-- `service/InventarioImportService.java` — `try/catch` controlado al leer SQLite y al importar (devuelve un resultado, no rompe la transacción).
+- `service/InventarioImportService.java` — `try/catch` controlado al leer SQLite y al importar (devuelve un resultado, no rompe la transacción); además `@Recover` (Spring Retry) como salida controlada al agotar los reintentos.
+- `controller/InventarioController.java` — traduce la sobrecarga/caída del procesamiento a **HTTP 503** en lugar de un error no controlado.
 
 ### 1.1.3 Interceptores HTTP
 - `web/RequestTimingInterceptor.java` — `HandlerInterceptor` que mide tiempo y registra método, ruta y estado de cada petición.
@@ -31,7 +32,7 @@ Rutas relativas a la raíz del repositorio.
 | 1.2.4 Spring Boot | `Main.java` (`@SpringBootApplication`); autoconfiguración y Tomcat embebido. |
 | 1.2.5 Spring MVC | `controller/InventarioController.java` (`@Controller`, `@GetMapping`/`@PostMapping`), vistas Thymeleaf, `web/WebConfig.java`. |
 | 1.2.6 Spring Data | `repository/InventarioEquipoRepository.java` (`JpaRepository`, consulta derivada `findAllByOrderByCapturedAtDesc`, `@Query`). |
-| 1.2.7 Spring REST | Endpoints `@ResponseBody`: ingesta del agente y `export.csv` en `InventarioController`. No es una API REST/JSON completa (eso corresponde al Incremento 2). |
+| 1.2.7 Spring REST | Endpoints REST en `InventarioController`: la ingesta del agente (`POST /api/agentes/inventario`) devuelve `ResponseEntity` con **202/503**, y `export.csv` con `@ResponseBody`. No es aún una API REST/JSON completa (eso corresponde al Incremento 2). |
 
 ## 1.3 Arquitectura en N capas
 
@@ -59,9 +60,9 @@ Separación por capas, cada una con una responsabilidad:
 
 ## 2.1 Paradigmas de programación
 
-- **2.1.1 Programación bloqueante** — modelo actual: cada petición usa un hilo y el acceso a datos (JDBC/JPA) es bloqueante. Ver `controller` → `service` → `repository`.
-- **2.1.2 Programación no bloqueante** — *pendiente (Incremento 2)*: migración a WebFlux/R2DBC.
-- **2.1.3 Programación orientada a aspectos (AOP)** — `web/LoggingAspect.java` (`@Aspect` con `@Around` sobre `org.example.service..*`): logging transversal sin tocar la lógica de negocio.
+- **2.1.1 Programación bloqueante** — modelo base: cada petición web usa un hilo y el acceso a datos (JDBC/JPA) es bloqueante. Ver `controller` → `service` → `repository`.
+- **2.1.2 Programación no bloqueante** — aplicada en la **ingesta del agente**: el hilo HTTP no espera el guardado, que se delega a un pool acotado y responde 202 de inmediato (ver sección *Ingesta asíncrona y resiliencia*). La migración completa del runtime a WebFlux/R2DBC sigue siendo del Incremento 2.
+- **2.1.3 Programación orientada a aspectos (AOP)** — `web/LoggingAspect.java` (`@Aspect` con `@Around` sobre `org.example.service..*`): logging transversal sin tocar la lógica de negocio. También los aspectos de `@Transactional` y `@Retryable` (proxies de Spring) envuelven el guardado del inventario.
 
 ## 2.2 Programación funcional
 
@@ -70,11 +71,30 @@ Separación por capas, cada una con una responsabilidad:
   - `controller/InventarioController.java` — `stream().map(d -> d.hostname()).toList()` para las series de los gráficos.
   - Interfaces funcionales: `Comparator`, `Function`/lambdas pasadas a los métodos de `Stream` y `Optional`.
 
-## 2.3 Programación reactiva — *pendiente (Incremento 2 / Proyecto 2.1)*
+## 2.3 Programación reactiva — *parcial; el grueso es del Incremento 2 / Proyecto 2.1*
 
-No implementado en este incremento bloqueante. Dónde se integraría en la evolución:
-- **2.3.2 / 2.3.3 Flujos asíncronos y no bloqueantes** — reemplazar Spring MVC por **WebFlux** y JPA por **R2DBC**.
+Ya presente como **cliente reactivo** en las pruebas:
+- **2.3.2 / 2.3.3 Flujos asíncronos y no bloqueantes** — `test/.../IngestaCargaTest.java` usa **WebClient** con `Flux`/`Mono` (`flatMap` con concurrencia acotada) para la prueba de carga de 505 solicitudes sin bloquear.
+- **2.3.5 APIs reactivas y no bloqueantes** — el consumo es reactivo; el servidor sigue siendo MVC.
+
+Pendiente (Incremento 2):
+- **Servidor no bloqueante** — reemplazar Spring MVC por **WebFlux** y JPA por **R2DBC**.
 - **2.3.4 Modelo publicador–suscriptor** — exponer el inventario como `Flux<InventarioEquipo>` (o `Flow.Publisher`), por ejemplo un stream SSE de registros en vivo.
-- **2.3.5 APIs reactivas y no bloqueantes** — endpoints que devuelvan `Mono`/`Flux`.
+
+## Ingesta asíncrona y resiliencia (bitácora de asincronía/AOP)
+
+Temas de la bitácora aplicados al endpoint de ingesta del agente (`POST /api/agentes/inventario`). El agente **dispara y olvida**: el servidor acepta (202) y procesa en segundo plano con límites de concurrencia y protección ante fallos.
+
+| Tema | Dónde | Detalle |
+| --- | --- | --- |
+| Procesamiento **asíncrono** (`@Async` + `CompletableFuture`) | `ingesta/IngestaAsyncService.java`, `ingesta/IngestaAsyncConfig.java` (`@EnableAsync`) | `procesar(...)` se ejecuta fuera del hilo HTTP en el pool `ingestaExecutor` y devuelve `CompletableFuture<Void>`. |
+| **Executor acotado** y control de concurrencia | `ingesta/IngestaAsyncConfig.java` | `ThreadPoolTaskExecutor`: **4 hilos**, cola de **500** tareas, `AbortPolicy` al saturar. Configurable con `app.ingesta.pool-*` / `app.ingesta.cola`. |
+| Patrón **bulkhead** | `ingesta/IngestaAsyncConfig.java` | El pool acotado aísla la ingesta del resto de la app y protege PostgreSQL de sobrecarga. |
+| Respuestas **202 / 503** | `controller/InventarioController.java` | 202 al encolar; **503** si el pool está saturado (`TaskRejectedException`) o el circuito está abierto. |
+| **Reintentos** ante errores transitorios de BD (`@Retryable`) | `service/InventarioImportService.java` (`@EnableRetry` en `IngestaAsyncConfig`) | 3 intentos con backoff exponencial (200→400 ms); el aspecto de retry envuelve al de `@Transactional` (cada intento = transacción nueva); `@Recover` como salida controlada. |
+| **Circuit breaker** | `ingesta/IngestaCircuitBreaker.java` | Implementación propia (CERRADO→ABIERTO→medio abierto): abre tras N fallos de BD consecutivos y hace *fail-fast* (503) durante un enfriamiento. Configurable con `app.ingesta.cb-*`. |
+| **Prueba de carga no bloqueante** (WebClient, 505 solicitudes) | `test/.../IngestaCargaTest.java` | Dispara 505 POST reactivos y verifica que toda respuesta es 202 o 503 (nunca 500). |
+
+> **Nota de diseño honesta:** al responder 202 antes de confirmar el guardado, un fallo persistente tras agotar los reintentos no se refleja en la respuesta ya enviada al agente; se gestiona con el circuit breaker y el log de `@Recover`. Una garantía fuerte de no-pérdida requeriría una **cola persistente**, que sería parte del Incremento 2.
 
 **Proyecto 2.1 (Incremento 2): API reactiva y comparación** — repositorio evolucionado, mediciones bloqueante vs no bloqueante y decisión técnica. Es el siguiente incremento, no parte de esta entrega.

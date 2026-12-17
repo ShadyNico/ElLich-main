@@ -26,18 +26,20 @@ def cpu_percent(intervalo=0.5):
     """% de uso de CPU leyendo /proc/stat dos veces (Linux)."""
     try:
         def leer():
+            # La primera línea de /proc/stat trae los tiempos acumulados de CPU.
             with open("/proc/stat") as f:
-                partes = f.readline().split()[1:]
+                partes = f.readline().split()[1:]   # descarta la palabra "cpu"
             nums = list(map(int, partes))
-            idle = nums[3] + (nums[4] if len(nums) > 4 else 0)
-            return sum(nums), idle
-        t1, i1 = leer()
-        time.sleep(intervalo)
-        t2, i2 = leer()
-        dt, di = t2 - t1, i2 - i1
+            idle = nums[3] + (nums[4] if len(nums) > 4 else 0)  # idle + iowait
+            return sum(nums), idle                  # (tiempo total, tiempo ocioso)
+        t1, i1 = leer()                             # primera muestra
+        time.sleep(intervalo)                       # espera un instante
+        t2, i2 = leer()                             # segunda muestra
+        dt, di = t2 - t1, i2 - i1                    # diferencia total y ociosa
+        # % uso = (tiempo no ocioso / tiempo total) en el intervalo
         return round(100.0 * (dt - di) / dt, 1) if dt > 0 else 0.0
     except Exception:
-        return ""
+        return ""                                   # a prueba de fallos
 
 
 def ram_percent():
@@ -78,11 +80,11 @@ def enviar(server_url, usuario, password):
         "cpu": str(cpu_percent()),
         "ram": str(ram_percent()),
     }
-    cuerpo = urllib.parse.urlencode(datos).encode("utf-8")
-    cred = base64.b64encode(f"{usuario}:{password}".encode()).decode()
+    cuerpo = urllib.parse.urlencode(datos).encode("utf-8")              # cuerpo form-urlencoded
+    cred = base64.b64encode(f"{usuario}:{password}".encode()).decode() # HTTP Basic = base64(user:pass)
     req = urllib.request.Request(server_url, data=cuerpo, method="POST")
-    req.add_header("Authorization", "Basic " + cred)
-    req.add_header("Content-Type", "application/x-www-form-urlencoded")
+    req.add_header("Authorization", "Basic " + cred)                   # cabecera de autenticación
+    req.add_header("Content-Type", "application/x-www-form-urlencoded") # tipo del cuerpo
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
             print(f"Inventario enviado ({datos['hostname']}). Estado HTTP {resp.status}.")
